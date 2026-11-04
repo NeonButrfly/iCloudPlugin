@@ -30,3 +30,21 @@ close only after validation succeeds.
 Validation performed: live client identity/address/fstab/mount journal,
 server name resolution, and client-to-server TCP reachability.
 No implementation tests added because no runtime repair has been applied.
+
+## Follow-up: SSH key provisioning and connectivity
+
+The operator authorized password bootstrap and a dedicated key login. An
+Ed25519 key was generated locally outside the repository; it has not been
+installed on the server. No credentials or private keys are committed.
+Snapshot before this attempt: `f3eef910ccfef0bc2bd902a30fd7a0954c05f6d8`
+(`chore: snapshot before NFS and SSH access repair`).
+
+At 16:12 AKST, the Mac was on 172.20.10.12, outside the Pi LAN. Direct SSH
+connections to 192.168.50.86, 192.168.50.88 and 192.168.50.232 timed out.
+The Mac's existing Tailscale connection was enabled, but kayraspi at
+100.96.90.42 remained offline and two Tailscale pings timed out; kayraspi2
+was not listed in that tailnet. No password authentication was reached.
+The immediate blocker is now network reachability, followed by installation
+and verification of the authorized SSH key and the pending NFS repair.
+The operator was asked to bring either Pi online in Tailscale or restore LAN
+access. Issue #112 remains open; no repair is claimed.
