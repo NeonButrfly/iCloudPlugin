@@ -1,50 +1,66 @@
 # kayraspi NFS access
 
-Status as of 2026-11-03 (America/Anchorage): blocked, not repaired.
-Canonical tracking: [#112](https://github.com/NeonButrfly/iCloudPlugin/issues/112).
+Status as of 2026-11-03, 19:11 America/Anchorage: storage server recovered;
+kayraspi client verification and exit-node configuration inspection remain
+blocked by kayraspi being unreachable. Canonical tracking:
+[#112](https://github.com/NeonButrfly/iCloudPlugin/issues/112), open.
 No milestone: isolated infrastructure bug.
 
-The requested repair is to allow kayraspi's current wireless address to access
-its iCloud cloud-vault NFS share. Live inspection confirms wlan0 is
-192.168.50.232/24 and /etc/fstab specifies
+## Request and findings
+
+Restore iCloud NFS access for kayraspi's current wireless address and establish
+a dedicated SSH key login on the storage server. The last live inspection
+of kayraspi confirmed wlan0 192.168.50.232/24 and this read-only fstab entry:
 `192.168.50.86:/srv/cloud-vault /srv/cloud-vault nfs ro,_netdev 0 0`.
-The share is not mounted; the boot journal reports connection refused.
+The client mount was absent and its journal reported connection refused.
 
-kayraspi2.local resolves to 192.168.50.86. From kayraspi, TCP 22 and 111
-respond on both 192.168.50.86 and 192.168.50.88, but TCP 2049 refuses
-connections on both. Historical discovery lists 192.168.50.232 as an
-allowed read-only client; the current server export configuration is unverified.
-Do not assume an export ACL change alone fixes this failure.
+Authenticated inspection identified kayraspi2 (192.168.50.86) as the server.
+Its existing export already authorizes 192.168.50.232 and 192.168.50.196,
+both rw with all_squash, anonuid/anongid 1000. Export ACLs were not changed;
+the client's read-only fstab setting remains separate from server permissions.
+Historical reports describing the export as read-only are superseded by this
+live inspection.
 
-SSH key-only login to kayraspi2.local as kay, admin, and root failed.
-The operator has been asked for the correct SSH account or key access.
-No server configuration or client mount configuration has changed.
+The storage disk was missing from Linux block devices despite its Seagate USB
+bridge being present. Kernel logs showed USB/UAS errors, aborted ext4 journal,
+and filesystem removal on September 27. The USB storage interface had no
+bound driver; the configured vault mount and NFS server were inactive.
 
-Next: establish authenticated server access and verify hostname, backing disk,
-NFS service logs, active exports and firewall. Preserve other clients and
-read-only access for kayraspi. Back up configuration before edits, restore
-service as evidence requires, then mount from kayraspi and verify source,
-read-only options and actual directory reads. Update #112 with evidence;
-close only after validation succeeds.
+## Changes and validation
 
-Validation performed: live client identity/address/fstab/mount journal,
-server name resolution, and client-to-server TCP reachability.
-No implementation tests added because no runtime repair has been applied.
+- Installed the authorized dedicated Ed25519 public key for kay on kayraspi2.
+  Verified a new connection using only that key; passwords and private keys
+  are outside Git. The operator Mac now has SSH alias `kayraspi2-nfs`.
+- A usb-storage bind attempt returned no such device; rebinding the existing
+  USB interface 2-1:1.0 to uas recovered /dev/sda1 and the expected UUID
+  7704e917-424f-41d6-a44f-4cad2bb2805a.
+- Read-only e2fsck completed with exit 4 while journal recovery was pending.
+  Safe automatic e2fsck preen recovered the journal and returned exit 0,
+  reporting a clean filesystem (465113 files).
+- Mounted the existing fstab entry on /srv/cloud-vault. Verified ext4 on
+  /dev/sda1 and actual vault directories.
+- Started the already-enabled nfs-server service. Verified active state,
+  TCP 2049 listeners and both original exports.
+- On authenticated tichuml1 (192.168.50.196), verified the existing NFSv4.2
+  mount from 192.168.50.86 and successful remote document-vault directory reads.
 
-## Follow-up: SSH key provisioning and connectivity
+No code tests were added; live filesystem, service, export and remote-client
+checks validate this runtime recovery. No export/fstab permissions changed.
 
-The operator authorized password bootstrap and a dedicated key login. An
-Ed25519 key was generated locally outside the repository; it has not been
-installed on the server. No credentials or private keys are committed.
-Snapshot before this attempt: `f3eef910ccfef0bc2bd902a30fd7a0954c05f6d8`
-(`chore: snapshot before NFS and SSH access repair`).
+## Remaining work and risks
 
-At 16:12 AKST, the Mac was on 172.20.10.12, outside the Pi LAN. Direct SSH
-connections to 192.168.50.86, 192.168.50.88 and 192.168.50.232 timed out.
-The Mac's existing Tailscale connection was enabled, but kayraspi at
-100.96.90.42 remained offline and two Tailscale pings timed out; kayraspi2
-was not listed in that tailnet. No password authentication was reached.
-The immediate blocker is now network reachability, followed by installation
-and verification of the authorized SSH key and the pending NFS repair.
-The operator was asked to bring either Pi online in Tailscale or restore LAN
-access. Issue #112 remains open; no repair is claimed.
+kayraspi's known LAN addresses and Tailscale address remain unreachable.
+SSH also times out from kayraspi2, so its exit-node configuration could not
+be read and its NFS mount could not be retried. Keep #112 open until kayraspi
+is online, then verify its current wireless address, Tailscale configuration,
+read-only NFS mount source/options and actual reads. Do not infer health
+from the exit-node advertisement alone.
+
+The historical USB disconnects may recur; inspect drive power/cabling if
+they return. No hardware reliability guarantee is implied by this recovery.
+NFS retains its existing RequiresMountsFor=/srv/cloud-vault dependency.
+
+Snapshot before live changes:
+`3b96b2ce9362b3b51b8bbbf51919f326199b00ce` —
+`chore: snapshot before live NFS server repair`.
+Earlier blocked attempts are recorded in #112 comments and Git history.
