@@ -1,9 +1,9 @@
 # kayraspi NFS access
 
-Status as of 2026-11-03, 19:11 America/Anchorage: storage server recovered;
-kayraspi client verification and exit-node configuration inspection remain
-blocked by kayraspi being unreachable. Canonical tracking:
-[#112](https://github.com/NeonButrfly/iCloudPlugin/issues/112), open.
+Status as of 2026-11-03 (America/Anchorage): storage server and kayraspi
+client recovery verified. Canonical tracking:
+[#112](https://github.com/NeonButrfly/iCloudPlugin/issues/112), closed after
+successful server and client validation.
 No milestone: isolated infrastructure bug.
 
 ## Request and findings
@@ -49,12 +49,16 @@ checks validate this runtime recovery. No export/fstab permissions changed.
 
 ## Remaining work and risks
 
-kayraspi's known LAN addresses and Tailscale address remain unreachable.
-SSH also times out from kayraspi2, so its exit-node configuration could not
-be read and its NFS mount could not be retried. Keep #112 open until kayraspi
-is online, then verify its current wireless address, Tailscale configuration,
-read-only NFS mount source/options and actual reads. Do not infer health
-from the exit-node advertisement alone.
+kayraspi became reachable again at wlan0 192.168.50.232. Live SSH verified
+its active read-only NFSv4.2 mount from 192.168.50.86:/srv/cloud-vault,
+active mount unit, and successful document-vault directory reads.
+
+Tailscale inspection on kayraspi confirmed tailscaled active, WantRunning true,
+advertised exit routes 0.0.0.0/0 and ::/0 plus subnet 192.168.50.0/24,
+and IPv4/IPv6 forwarding both enabled. ExitNodeID/IP are empty: this host
+offers an exit node rather than using another exit node. No Tailscale changes
+were needed. Actual remote exit-node traffic and tailnet route approval were
+not tested; the configuration check does not establish those independently.
 
 The historical USB disconnects may recur; inspect drive power/cabling if
 they return. No hardware reliability guarantee is implied by this recovery.
@@ -64,3 +68,7 @@ Snapshot before live changes:
 `3b96b2ce9362b3b51b8bbbf51919f326199b00ce` —
 `chore: snapshot before live NFS server repair`.
 Earlier blocked attempts are recorded in #112 comments and Git history.
+
+Client verification documentation snapshot:
+`7119865c6e5d273fdd3bf86bbb39ea636fbfe777` —
+`chore: snapshot before NFS client verification documentation`.
